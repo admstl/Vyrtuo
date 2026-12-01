@@ -83,4 +83,4 @@ function getLastReport(PDO $pdo, int $machineId)
     $stmt = $pdo->prepare('SELECT collected_at, agent_version, received_at FROM reports WHERE machine_id = ? ORDER BY COALESCE(collected_at, received_at) DESC, id DESC LIMIT 1');
     $stmt->execute([$machineId]);
     return $stmt->fetch(PDO::FETCH_ASSOC);
-}
+} 

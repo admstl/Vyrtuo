@@ -4,12 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= htmlspecialchars($page_title ?? 'VYRTUO') ?></title>
+    <title><?= $page_title ?? 'VYRTUO' ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
 <body class="bg-gray-50 text-black font-sans min-h-screen p-4 md:p-8">
-
+ 
     <!-- Navbar globale (V0 : une seule page, donc pas de menu) -->
     <nav class="bg-black text-white px-6 py-4 flex items-center justify-between text-sm rounded-2xl mb-8 shadow-sm max-w-6xl mx-auto">
         <div class="flex items-center gap-6">

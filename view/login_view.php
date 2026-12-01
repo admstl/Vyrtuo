@@ -16,7 +16,7 @@
     <div class="w-80 p-8 bg-white">
         <?php if (!empty($error)): ?>
             <div class="mb-4 p-3 border border-red-500 bg-red-50 text-red-600 text-xs font-bold text-center uppercase tracking-wide rounded-2xl">
-                <?= htmlspecialchars($error) ?>
+                <?= $error ?>
             </div>
         <?php endif; ?>
 

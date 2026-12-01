@@ -37,17 +37,12 @@ if ($page === 'logout') {
 // Pas connecté : on force la connexion
 if (!isset($_SESSION['user'])) {
     header('Location: index.php?page=login');
-    exit;
+    exit; 
 }
 
 $user = $_SESSION['user'];
 
-// --- GESTION DES DROITS ---
-if (in_array($page, $admin_pages, true) && $user['role'] !== 'ADM') {
-    $page = '404';                                   // page admin demandée par un USR
-} elseif (!in_array($page, $admin_pages, true) && !in_array($page, $user_pages, true)) {
-    $page = '404';                                   // page inconnue
-}
+
 
 // --- CHARGEMENT DU CONTRÔLEUR ---
 require __DIR__ . '/controller/' . $page . '.php';

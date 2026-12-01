@@ -3,7 +3,7 @@ if (isset($_SESSION['user'])) {
     header('Location: index.php');
     exit;
 }
-
+c
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

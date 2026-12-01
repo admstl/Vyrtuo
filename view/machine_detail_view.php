@@ -32,7 +32,7 @@ function fmt_install($v)
 {
     if ($v === null || $v === '') return '-';
     if (preg_match('/^(\d{4})(\d{2})(\d{2})$/', $v, $m) || preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m)) {
-        return $m[3] . '/' . $m[2] . '/' . $m[1];
+        return $m[3] . '/' . $m[2] . '/' . $m[1]; 
     }
     return e($v);
 }
