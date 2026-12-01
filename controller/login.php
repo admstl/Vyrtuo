@@ -1,23 +1,27 @@
 <?php
+<<<<<<< HEAD
 if (isset($_SESSION['user'])) {
     header('Location: index.php');
     exit;
 }
 c
+=======
+$page_title = 'VYRTUO - Connexion';
+>>>>>>> 4b2ae85df11c3fe0df79a2deaa0a81036ba12c61
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    $user = getUserByUsername($pdo, $username);
+    $account = getUserByUsername($pdo, $username);
 
-    if ($user && password_verify($password, $user['password_hash'])) {
+    if ($account && password_verify($password, $account['password_hash'])) {
         session_regenerate_id(true);
         $_SESSION['user'] = [
-            'id'       => $user['id'],
-            'username' => $user['username'],
-            'role'     => $user['role_id'],   // ADM ou USR
+            'id'       => $account['id'],
+            'username' => $account['username'],
+            'role'     => $account['role_id'],
         ];
         header('Location: index.php');
         exit;
@@ -25,5 +29,3 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $error = 'Identifiant ou mot de passe incorrect.';
 }
-
-require __DIR__ . '/../view/login_view.php';
