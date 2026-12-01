@@ -90,15 +90,29 @@ require __DIR__ . '/layout/header.php';
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-gray-100">
                         <tr>
+                            <th class="pb-3 px-4 font-bold uppercase tracking-wider text-xs text-gray-400">Interface</th>
                             <th class="pb-3 px-4 font-bold uppercase tracking-wider text-xs text-gray-400">Adresse IP</th>
+                            <th class="pb-3 px-4 font-bold uppercase tracking-wider text-xs text-gray-400">Masque</th>
+                            <th class="pb-3 px-4 font-bold uppercase tracking-wider text-xs text-gray-400">Passerelle</th>
                             <th class="pb-3 px-4 font-bold uppercase tracking-wider text-xs text-gray-400">Adresse MAC</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50">
-                        <tr class="hover:bg-gray-50 transition-colors">
-                            <td class="py-4 px-4 font-medium"><?= htmlspecialchars($machine['ip']) ?></td>
-                            <td class="py-4 px-4 text-gray-500 font-mono text-xs"><?= htmlspecialchars($machine['mac'] ?? '') ?></td>
-                        </tr>
+                        <?php if (empty($networks)): ?>
+                            <tr>
+                                <td colspan="5" class="py-4 px-4 text-gray-400">Aucune interface réseau enregistrée.</td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($networks as $net): ?>
+                                <tr class="hover:bg-gray-50 transition-colors">
+                                    <td class="py-4 px-4 font-bold"><?= htmlspecialchars($net['name'] ?? '-') ?></td>
+                                    <td class="py-4 px-4 font-medium"><?= htmlspecialchars($net['ipv4_address'] ?? '-') ?></td>
+                                    <td class="py-4 px-4 text-gray-600"><?= htmlspecialchars($net['subnet_mask'] ?? '-') ?></td>
+                                    <td class="py-4 px-4 text-gray-600"><?= htmlspecialchars($net['default_gateway'] ?? '-') ?></td>
+                                    <td class="py-4 px-4 text-gray-500 font-mono text-xs"><?= htmlspecialchars($net['mac_address'] ?? '-') ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </tbody>
                 </table>
             </div>

@@ -190,3 +190,27 @@ function getRamModulesByMachine(PDO $pdo, int $machineId)
     $stmt->execute([$machineId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+
+// ---------- Fiche Machine : Cartes réseau ----------
+function getNetworkAdaptersByMachine(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT id, name, mac_address, ipv4_address, subnet_mask, default_gateway, dhcp_enabled FROM network_adapters WHERE machine_id = ? ORDER BY id');
+    $stmt->execute([$machineId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// ---------- Fiche Machine : Logiciels ----------
+function getSoftwareByMachine(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT id, name, version, publisher, install_date FROM software WHERE machine_id = ? ORDER BY name');
+    $stmt->execute([$machineId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// ---------- Fiche Machine : Dernier rapport ----------
+function getLastReport(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT id, collected_at, agent_version, received_at FROM reports WHERE machine_id = ? ORDER BY received_at DESC LIMIT 1');
+    $stmt->execute([$machineId]);
+    return $stmt->fetch(PDO::FETCH_ASSOC);
+}
