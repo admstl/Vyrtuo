@@ -38,9 +38,6 @@ function fmt_install($v)
     return e($v);
 }
 ?>
-
-=======
->>>>>>> 4b2ae85df11c3fe0df79a2deaa0a81036ba12c61
 <div class="max-w-6xl mx-auto">
 
     <?php if (!$machine): ?>

@@ -1,10 +1,8 @@
 <?php
-<<<<<<< HEAD
 // session_start() et require db.php sont DÉJÀ gérés par index.php
 $user = $_SESSION['user'];
  
-=======
->>>>>>> 4b2ae85df11c3fe0df79a2deaa0a81036ba12c61
+
 $id      = 1;
 $machine = getMachineById($pdo, $id);
 

@@ -17,11 +17,10 @@ if (!isset($_SESSION['user']) && $page !== 'login') {
     exit; 
 }
 
-<<<<<<< HEAD
+
 $user = $_SESSION['user'];
 
 
-=======
 if ($page === 'login') {
     include __DIR__ . '/controller/login.php';
     include __DIR__ . '/view/layout/header.php';
@@ -29,7 +28,7 @@ if ($page === 'login') {
     include __DIR__ . '/view/layout/footer.php';
     exit;
 }
->>>>>>> 4b2ae85df11c3fe0df79a2deaa0a81036ba12c61
+
 
 if ($page !== 'machine_detail') {
     http_response_code(404);

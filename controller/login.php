@@ -1,13 +1,9 @@
 <?php
-<<<<<<< HEAD
 if (isset($_SESSION['user'])) {
     header('Location: index.php');
     exit;
 }
-c
-=======
 $page_title = 'VYRTUO - Connexion';
->>>>>>> 4b2ae85df11c3fe0df79a2deaa0a81036ba12c61
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
