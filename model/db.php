@@ -286,3 +286,149 @@ function getRamModulesByMachine(PDO $pdo, int $machineId)
     $stmt->execute([$machineId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
+function getMachinesWithIps(PDO $pdo): array
+{
+    $sql = "SELECT m.id, m.hostname, m.os_name AS os,
+                   GROUP_CONCAT(DISTINCT n.ipv4_address SEPARATOR ',') AS ips
+            FROM machines m
+            LEFT JOIN network_adapters n ON n.machine_id = m.id
+            GROUP BY m.id, m.hostname, m.os_name
+            ORDER BY m.hostname";
+    return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+// ---------- Supervision globale du parc (Dashboard) ----------
+function getDashboardMetrics(array $machinesWithIps, string $range): array
+{
+    $cfg = getPrometheusConfig();
+    if (!$cfg) {
+        return ['ok' => false, 'error' => 'Supervision non configurée (section [prometheus] absente de config.ini).'];
+    }
+
+    $ipToMachine = [];
+    foreach ($machinesWithIps as $m) {
+        foreach (explode(',', (string)($m['ips'] ?? '')) as $ip) {
+            $ip = trim($ip);
+            if ($ip !== '') {
+                $ipToMachine[$ip] = [
+                    'id'       => (int)$m['id'],
+                    'hostname' => $m['hostname'],
+                    'os'       => $m['os'] ?? '',
+                ];
+            }
+        }
+    }
+
+    $upData = prometheusCall($cfg, '/api/v1/query', ['query' => 'up']);
+    if ($upData === null) {
+        return ['ok' => false, 'error' => 'Prometheus ne répond pas sur ' . $cfg['url'] . '.'];
+    }
+
+    $targets = [];
+    foreach ($upData['result'] ?? [] as $res) {
+        $instance = $res['metric']['instance'] ?? '';
+        $ip       = explode(':', $instance)[0];
+        $isUp     = (int)($res['value'][1] ?? 0) === 1;
+        $matched  = $ipToMachine[$ip] ?? null;
+
+        $targets[$instance] = [
+            'instance'   => $instance,
+            'ip'         => $ip,
+            'machine_id' => $matched['id'] ?? null,
+            'hostname'   => $matched['hostname'] ?? $ip,
+            'os'         => $matched['os'] ?? ($res['metric']['job'] ?? '-'),
+            'up'         => $isUp,
+            'cpu'        => null,
+            'ram'        => null,
+            'disk_max'   => null,
+        ];
+    }
+
+    $r     = METRICS_RANGES[$range] ?? METRICS_RANGES['1h'];
+    $end   = time();
+    $start = $end - $r['seconds'];
+    $rate  = $r['rate'];
+
+    $cpuQuery = "(100 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$rate])) * 100)"
+              . " or (100 - avg by (instance) (rate(windows_cpu_time_total{mode=\"idle\"}[$rate])) * 100)";
+    $cpuRange = prometheusCall($cfg, '/api/v1/query_range', [
+        'query' => $cpuQuery, 'start' => $start, 'end' => $end, 'step' => $r['step'],
+    ]);
+
+    $cpuBuckets = [];
+    foreach ($cpuRange['result'] ?? [] as $res) {
+        $inst = $res['metric']['instance'] ?? '';
+        $vals = $res['values'] ?? [];
+        if ($vals && isset($targets[$inst])) {
+            $targets[$inst]['cpu'] = round((float)end($vals)[1], 1);
+        }
+        foreach ($vals as $p) {
+            $cpuBuckets[(int)$p[0]][] = (float)$p[1];
+        }
+    }
+    ksort($cpuBuckets);
+    $cpuSeries = [];
+    foreach ($cpuBuckets as $ts => $arr) {
+        $cpuSeries[] = [$ts, round(array_sum($arr) / count($arr), 2)];
+    }
+
+    $ramQuery = "((1 - sum by (instance) (node_memory_MemAvailable_bytes) / sum by (instance) (node_memory_MemTotal_bytes)) * 100)"
+              . " or ((1 - sum by (instance) (windows_memory_physical_free_bytes) / sum by (instance) (windows_memory_physical_total_bytes)) * 100)"
+              . " or ((1 - sum by (instance) (windows_os_physical_memory_free_bytes) / sum by (instance) (windows_cs_physical_memory_bytes)) * 100)";
+    $ramRange = prometheusCall($cfg, '/api/v1/query_range', [
+        'query' => $ramQuery, 'start' => $start, 'end' => $end, 'step' => $r['step'],
+    ]);
+
+    $ramBuckets = [];
+    foreach ($ramRange['result'] ?? [] as $res) {
+        $inst = $res['metric']['instance'] ?? '';
+        $vals = $res['values'] ?? [];
+        if ($vals && isset($targets[$inst])) {
+            $targets[$inst]['ram'] = round((float)end($vals)[1], 1);
+        }
+        foreach ($vals as $p) {
+            $ramBuckets[(int)$p[0]][] = (float)$p[1];
+        }
+    }
+    ksort($ramBuckets);
+    $ramSeries = [];
+    foreach ($ramBuckets as $ts => $arr) {
+        $ramSeries[] = [$ts, round(array_sum($arr) / count($arr), 2)];
+    }
+
+    $diskQuery = "(100 - node_filesystem_avail_bytes{fstype!~\"tmpfs|devtmpfs|overlay|squashfs|ramfs|vfat\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|devtmpfs|overlay|squashfs|ramfs|vfat\"} * 100)"
+               . " or (100 - windows_logical_disk_free_bytes{volume!~\"HarddiskVolume.*\"} / windows_logical_disk_size_bytes{volume!~\"HarddiskVolume.*\"} * 100)";
+    $diskData = prometheusCall($cfg, '/api/v1/query', ['query' => $diskQuery]);
+    $diskAlerts = 0;
+    foreach ($diskData['result'] ?? [] as $res) {
+        $inst = $res['metric']['instance'] ?? '';
+        $val  = round((float)($res['value'][1] ?? 0), 1);
+        if ($val >= 75) {
+            $diskAlerts++;
+        }
+        if (isset($targets[$inst])) {
+            if ($targets[$inst]['disk_max'] === null || $val > $targets[$inst]['disk_max']) {
+                $targets[$inst]['disk_max'] = $val;
+            }
+        }
+    }
+
+    $hosts = array_values($targets);
+    usort($hosts, fn($a, $b) => strcasecmp($a['hostname'], $b['hostname']));
+
+    return [
+        'ok'     => true,
+        'range'  => array_key_exists($range, METRICS_RANGES) ? $range : '1h',
+        'now'    => [
+            'agents_up'    => count(array_filter($hosts, fn($h) => $h['up'])),
+            'agents_total' => count($hosts),
+            'cpu_avg'      => $cpuSeries ? end($cpuSeries)[1] : null,
+            'ram_avg'      => $ramSeries ? end($ramSeries)[1] : null,
+            'disk_alerts'  => $diskAlerts,
+        ],
+        'series' => [
+            'cpu' => $cpuSeries,
+            'ram' => $ramSeries,
+        ],
+        'hosts'  => $hosts,
+    ];
+}
