@@ -300,7 +300,7 @@ require __DIR__ . '/layout/header.php';
 
     async function charger() {
         try {
-            const res = await fetch('index.php?page=metrics&scope=dashboard&range=' + encodeURIComponent(duree), {credentials: 'same-origin'});
+            const res = await fetch('index.php?page=metrics_controle&scope=dashboard&range=' + encodeURIComponent(duree), {credentials: 'same-origin'});
             const d = await res.json();
             d.ok ? afficher(d) : afficherErreur(d.error || 'Mesures indisponibles.');
         } catch (e) {
