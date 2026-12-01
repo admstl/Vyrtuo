@@ -14,11 +14,8 @@ if ($page === 'logout') {
 
 if (!isset($_SESSION['user']) && $page !== 'login') {
     header('Location: index.php?page=login');
-    exit; 
+    exit;
 }
-
-$user = $_SESSION['user'];
-
 
 if ($page === 'login') {
     include __DIR__ . '/controller/login.php';
@@ -28,8 +25,18 @@ if ($page === 'login') {
     exit;
 }
 
+$user = $_SESSION['user'];
 
 if ($page !== 'machine_detail') {
     http_response_code(404);
-    exit('404 - Page introuvable');
+    include __DIR__ . '/controller/404.php';
+    include __DIR__ . '/view/layout/header.php';
+    include __DIR__ . '/view/404_view.php';
+    include __DIR__ . '/view/layout/footer.php';
+    exit;
 }
+
+include __DIR__ . '/controller/machine_detail.php';
+include __DIR__ . '/view/layout/header.php';
+include __DIR__ . '/view/machine_detail_view.php';
+include __DIR__ . '/view/layout/footer.php';
