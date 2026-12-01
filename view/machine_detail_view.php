@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 <?php
 // Variables fournies par controller/machine_detail.php :
 // $user, $machines, $machine, $disks, $networks, $ramModules, $softwares, $report

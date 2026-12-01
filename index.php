@@ -17,7 +17,6 @@ if (!isset($_SESSION['user']) && $page !== 'login') {
     exit; 
 }
 
-
 $user = $_SESSION['user'];
 
 
@@ -34,8 +33,3 @@ if ($page !== 'machine_detail') {
     http_response_code(404);
     exit('404 - Page introuvable');
 }
-
-include __DIR__ . '/controller/machine_detail.php';
-include __DIR__ . '/view/layout/header.php';
-include __DIR__ . '/view/machine_detail_view.php';
-include __DIR__ . '/view/layout/footer.php';
