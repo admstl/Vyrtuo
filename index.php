@@ -8,7 +8,7 @@ $admin_pages = ['groupes', 'add_groupe', 'update_groupe', 'delete_groupe',
                 'delete_machine', 'update_machine_group', 'export_csv'];
 
 // Pages accessibles à tous les utilisateurs connectés
-$user_pages = ['machines', 'dashboard', 'profil', 'machine_detail', 'update_password'];
+$user_pages = ['machines', 'dashboard', 'profil', 'machine_detail', 'update_password', 'metrics'];
 
 // On détermine quelle page l'utilisateur essaie de charger
 // Par défaut (s'il n'y a rien dans l'URL), on le met sur 'machines'

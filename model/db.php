@@ -43,6 +43,11 @@ function createUser(PDO $pdo, string $username, string $password, string $roleId
     $stmt->execute([$username, password_hash($password, PASSWORD_DEFAULT), $roleId]);
 }
 
+function getAllUsers(PDO $pdo)
+{
+    return $pdo->query('SELECT id, username, role_id FROM users ORDER BY username')->fetchAll(PDO::FETCH_ASSOC);
+}
+
 // ---------- Machines ----------
 function getMachines(PDO $pdo, array $filters = [])
 {
@@ -60,23 +65,19 @@ function getMachines(PDO $pdo, array $filters = [])
             WHERE 1=1";
     $params = [];
 
-    // Filtre de recherche (hostname ou ip)
     if (!empty($filters['search'])) {
         $sql .= ' AND (m.hostname LIKE ? OR (SELECT ipv4_address FROM network_adapters WHERE machine_id = m.id LIMIT 1) LIKE ?)';
         $params[] = '%' . $filters['search'] . '%';
         $params[] = '%' . $filters['search'] . '%';
     }
-    // Filtre par OS
     if (!empty($filters['os'])) {
         $sql .= ' AND m.os_name LIKE ?';
         $params[] = '%' . $filters['os'] . '%';
     }
-    // Filtre par Groupe
     if (!empty($filters['groupe'])) {
         $sql .= ' AND g.id = ?';
         $params[] = $filters['groupe'];
     }
-    // Filtre par Statut (3 états)
     if (!empty($filters['statut'])) {
         if ($filters['statut'] === 'online') {
             $sql .= ' AND m.last_seen >= NOW() - INTERVAL 30 MINUTE';
@@ -94,7 +95,17 @@ function getMachines(PDO $pdo, array $filters = [])
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Dynamisation du menu déroulant des OS
+function getMachinesWithIps(PDO $pdo): array
+{
+    $sql = "SELECT m.id, m.hostname, m.os_name AS os,
+                   GROUP_CONCAT(DISTINCT n.ipv4_address SEPARATOR ',') AS ips
+            FROM machines m
+            LEFT JOIN network_adapters n ON n.machine_id = m.id
+            GROUP BY m.id, m.hostname, m.os_name
+            ORDER BY m.hostname";
+    return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
+
 function getDistinctOS(PDO $pdo)
 {
     return $pdo->query('SELECT DISTINCT os_name FROM machines WHERE os_name IS NOT NULL AND os_name != "" ORDER BY os_name')->fetchAll(PDO::FETCH_COLUMN);
@@ -130,17 +141,11 @@ function deleteGroupe(PDO $pdo, int $id)
     $stmt->execute([$id]);
 }
 
-// ---------- Utilisateurs ----------
-function getAllUsers(PDO $pdo)
-{
-    return $pdo->query('SELECT id, username, role_id FROM users ORDER BY username')->fetchAll(PDO::FETCH_ASSOC);
-}
-
 // ---------- Fiche Machine ----------
 function getMachineById(PDO $pdo, int $id)
 {
     $sql = "SELECT m.*, m.os_name AS os, m.cpu_name AS cpu, (m.ram_total_gb * 1024) AS ram_mb,
-                   g.name AS groupe, 
+                   g.name AS groupe,
                    (SELECT ipv4_address FROM network_adapters WHERE machine_id = m.id LIMIT 1) AS ip,
                    CASE
                        WHEN m.last_seen >= NOW() - INTERVAL 30 MINUTE THEN 'online'
@@ -155,12 +160,63 @@ function getMachineById(PDO $pdo, int $id)
     return $stmt->fetch(PDO::FETCH_ASSOC);
 }
 
-// ---------- Disques ----------
 function getDisksByMachine(PDO $pdo, int $machineId)
 {
-    $stmt = $pdo->prepare('SELECT device_id AS device, total_gb AS size_gb FROM disks WHERE machine_id = ? ORDER BY device_id');
+    $stmt = $pdo->prepare('SELECT device_id AS device, total_gb AS size_gb, free_gb, filesystem, model FROM disks WHERE machine_id = ? ORDER BY device_id');
     $stmt->execute([$machineId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getNetworkAdaptersByMachine(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT id, name, mac_address, ipv4_address, subnet_mask, default_gateway, dhcp_enabled FROM network_adapters WHERE machine_id = ? ORDER BY id');
+    $stmt->execute([$machineId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getSoftwareByMachine(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT id, name, version, publisher, install_date FROM software WHERE machine_id = ? ORDER BY name');
+    $stmt->execute([$machineId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getRamModulesByMachine(PDO $pdo, int $machineId)
+{
+    $stmt = $pdo->prepare('SELECT slot, capacity_gb, speed_mhz, manufacturer FROM ram_modules WHERE machine_id = ? ORDER BY slot');
+    $stmt->execute([$machineId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// Extrait CPU détaillé, carte mère et GPU depuis le dernier rapport JSON si disponible
+function getLastReportHardwareDetails(PDO $pdo, int $machineId): array
+{
+    $default = ['cpuRep' => [], 'board' => [], 'gpus' => []];
+    try {
+        $stmt = $pdo->prepare('SELECT * FROM reports WHERE machine_id = ? ORDER BY id DESC LIMIT 1');
+        $stmt->execute([$machineId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return $default;
+        }
+        $raw = $row['raw_json'] ?? $row['payload_json'] ?? $row['payload'] ?? $row['json_data'] ?? null;
+        if (!$raw || !is_string($raw)) {
+            return $default;
+        }
+        $data = json_decode($raw, true);
+        $hw   = $data['hardware'] ?? [];
+        $gpus = $hw['gpus'] ?? ($hw['gpu'] ?? []);
+        if (isset($gpus['name'])) {
+            $gpus = [$gpus]; // Si un seul GPU sous forme d'objet
+        }
+        return [
+            'cpuRep' => is_array($hw['cpu'] ?? null) ? $hw['cpu'] : [],
+            'board'  => is_array($hw['motherboard'] ?? ($hw['board'] ?? null)) ? ($hw['motherboard'] ?? $hw['board']) : [],
+            'gpus'   => is_array($gpus) ? $gpus : [],
+        ];
+    } catch (Throwable $e) {
+        return $default;
+    }
 }
 
 // ---------- Dashboard ----------
@@ -181,36 +237,4 @@ function getLatestMachines(PDO $pdo, int $limit = 5)
                         FROM machines
                         ORDER BY created_at DESC, id DESC
                         LIMIT $limit")->fetchAll(PDO::FETCH_ASSOC);
-}
-
-// ---------- Fiche Machine : Modules RAM ----------
-function getRamModulesByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT slot, capacity_gb, speed_mhz, manufacturer FROM ram_modules WHERE machine_id = ? ORDER BY slot');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-// ---------- Fiche Machine : Cartes réseau ----------
-function getNetworkAdaptersByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT id, name, mac_address, ipv4_address, subnet_mask, default_gateway, dhcp_enabled FROM network_adapters WHERE machine_id = ? ORDER BY id');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-// ---------- Fiche Machine : Logiciels ----------
-function getSoftwareByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT id, name, version, publisher, install_date FROM software WHERE machine_id = ? ORDER BY name');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-// ---------- Fiche Machine : Dernier rapport ----------
-function getLastReport(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT id, collected_at, agent_version, received_at FROM reports WHERE machine_id = ? ORDER BY received_at DESC LIMIT 1');
-    $stmt->execute([$machineId]);
-    return $stmt->fetch(PDO::FETCH_ASSOC);
 }

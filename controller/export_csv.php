@@ -29,7 +29,11 @@ fputcsv($output, ['Hostname', 'IP', 'OS', 'CPU', 'RAM (Go)', 'Groupe', 'Statut',
 
 foreach ($machines as $m) {
     $ram    = $m['ram_mb'] ? round($m['ram_mb'] / 1024) : '';
-    $statut = $m['en_ligne'] ? 'En ligne' : 'Hors ligne';
+    $statut = match ($m['statut'] ?? 'offline') {
+        'online'  => 'En ligne',
+        'warning' => 'Échec mise à jour',
+        default   => 'Hors ligne',
+    };
 
     fputcsv($output, [
         csvSafe($m['hostname']),
