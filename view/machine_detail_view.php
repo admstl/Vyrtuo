@@ -2,8 +2,6 @@
 // Variables fournies par controller/machine_detail.php :
 // $user, $machines, $machine, $disks, $networks, $ramModules, $softwares, $report
 
-require __DIR__ . '/layout/header.php';
-
 // ---------- Petites fonctions d'affichage ----------
 if (!function_exists('e')) {
     function e($v)
