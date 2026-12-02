@@ -142,51 +142,6 @@ function deleteGroupe(PDO $pdo, int $id)
 }
 
 // ---------- Fiche Machine ----------
-function getMachineById(PDO $pdo, int $id)
-{
-    $sql = "SELECT m.*, m.os_name AS os, m.cpu_name AS cpu, (m.ram_total_gb * 1024) AS ram_mb,
-                   g.name AS groupe,
-                   (SELECT ipv4_address FROM network_adapters WHERE machine_id = m.id LIMIT 1) AS ip,
-                   CASE
-                       WHEN m.last_seen >= NOW() - INTERVAL 30 MINUTE THEN 'online'
-                       WHEN m.last_seen >= NOW() - INTERVAL 60 MINUTE THEN 'warning'
-                       ELSE 'offline'
-                   END AS statut
-            FROM machines m
-            LEFT JOIN machine_groups g ON g.id = m.group_id
-            WHERE m.id = ?";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([$id]);
-    return $stmt->fetch(PDO::FETCH_ASSOC);
-}
-
-function getDisksByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT device_id AS device, total_gb AS size_gb, free_gb, filesystem, model FROM disks WHERE machine_id = ? ORDER BY device_id');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-function getNetworkAdaptersByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT id, name, mac_address, ipv4_address, subnet_mask, default_gateway, dhcp_enabled FROM network_adapters WHERE machine_id = ? ORDER BY id');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-function getSoftwareByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT id, name, version, publisher, install_date FROM software WHERE machine_id = ? ORDER BY name');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-
-function getRamModulesByMachine(PDO $pdo, int $machineId)
-{
-    $stmt = $pdo->prepare('SELECT slot, capacity_gb, speed_mhz, manufacturer FROM ram_modules WHERE machine_id = ? ORDER BY slot');
-    $stmt->execute([$machineId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
 
 // Extrait CPU détaillé, carte mère et GPU depuis le dernier rapport JSON si disponible
 function getLastReportHardwareDetails(PDO $pdo, int $machineId): array
@@ -199,7 +154,7 @@ function getLastReportHardwareDetails(PDO $pdo, int $machineId): array
         if (!$row) {
             return $default;
         }
-        $raw = $row['raw_json'] ?? $row['payload_json'] ?? $row['payload'] ?? $row['json_data'] ?? null;
+        $raw = $row['data_json'] ?? $row['raw_json'] ?? $row['payload_json'] ?? $row['payload'] ?? $row['json_data'] ?? null;
         if (!$raw || !is_string($raw)) {
             return $default;
         }
@@ -238,6 +193,8 @@ function getLatestMachines(PDO $pdo, int $limit = 5)
                         ORDER BY created_at DESC, id DESC
                         LIMIT $limit")->fetchAll(PDO::FETCH_ASSOC);
 }
+
+// ---------- Fiche Machine : données de la machine ----------
 function getMachineById(PDO $pdo, int $id)
 {
     $sql = "SELECT m.*,
@@ -286,16 +243,6 @@ function getRamModulesByMachine(PDO $pdo, int $machineId)
     $stmt->execute([$machineId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
-function getMachinesWithIps(PDO $pdo): array
-{
-    $sql = "SELECT m.id, m.hostname, m.os_name AS os,
-                   GROUP_CONCAT(DISTINCT n.ipv4_address SEPARATOR ',') AS ips
-            FROM machines m
-            LEFT JOIN network_adapters n ON n.machine_id = m.id
-            GROUP BY m.id, m.hostname, m.os_name
-            ORDER BY m.hostname";
-    return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
-}
 // ---------- Supervision globale du parc (Dashboard) ----------
 function getDashboardMetrics(array $machinesWithIps, string $range): array
 {
@@ -318,7 +265,7 @@ function getDashboardMetrics(array $machinesWithIps, string $range): array
         }
     }
 
-    $upData = prometheusCall($cfg, '/api/v1/query', ['query' => 'up']);
+    $upData = prometheusCall($cfg, '/api/v1/query', ['query' => 'up{job!="prometheus"}']);
     if ($upData === null) {
         return ['ok' => false, 'error' => 'Prometheus ne répond pas sur ' . $cfg['url'] . '.'];
     }

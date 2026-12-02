@@ -23,7 +23,7 @@ $lastReport = $stmtRep->fetch(PDO::FETCH_ASSOC);
 
 $reportData = [];
 if ($lastReport) {
-    foreach (['raw_json', 'payload_json', 'payload', 'json_data', 'report_json'] as $col) {
+    foreach (['data_json', 'raw_json', 'payload_json', 'payload', 'json_data', 'report_json'] as $col) {
         if (!empty($lastReport[$col]) && is_string($lastReport[$col])) {
             $decoded = json_decode($lastReport[$col], true);
             if (is_array($decoded)) {
