@@ -10,9 +10,15 @@ $admin_pages = ['groupes', 'add_groupe', 'update_groupe', 'delete_groupe',
 // Pages accessibles à tous les utilisateurs connectés
 $user_pages = ['machines', 'dashboard', 'profil', 'machine_detail', 'update_password', 'metrics_controle'];
 
-// On détermine quelle page l'utilisateur essaie de charger
-// Par défaut (s'il n'y a rien dans l'URL), on le met sur 'machines'
-$page = $_GET['page'] ?? 'machines';
+// 1. Définir la page d'accueil comme route publique par défaut :
+$public_pages = ['accueil', 'login'];
+$page = (string)($_GET['page'] ?? (empty($_SESSION['user']) ? 'accueil' : 'dashboard'));
+
+// 2. Autoriser "accueil" pour tout visiteur (connecté ou non) avant la vérification de session :
+if ($page === 'accueil') {
+    require __DIR__ . '/controller/accueil.php';
+    exit;
+}
 
 // --- GESTION DE LA CONNEXION ---
 if ($page === 'login') {
